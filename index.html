@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>华容道游戏 - 4x4</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .info {
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #666;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 100px);
+            grid-template-rows: repeat(4, 100px);
+            gap: 5px;
+            background: #34495e;
+            padding: 5px;
+            border-radius: 10px;
+            margin: 0 auto 20px;
+            width: fit-content;
+        }
+
+        .tile {
+            background: linear-gradient(145deg, #3498db, #2980b9);
+            border: none;
+            border-radius: 8px;
+            font-size: 32px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .tile:hover {
+            transform: scale(1.05);
+            background: linear-gradient(145deg, #5dade2, #3498db);
+        }
+
+        .tile:active {
+            transform: scale(0.95);
+        }
+
+        .tile.empty {
+            background: transparent;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        .tile.empty:hover {
+            transform: none;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .btn-shuffle {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-shuffle:hover {
+            background: #c0392b;
+        }
+
+        .btn-solve {
+            background: #2ecc71;
+            color: white;
+        }
+
+        .btn-solve:hover {
+            background: #27ae60;
+        }
+
+        .win-message {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            background: #2ecc71;
+            color: white;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .win-message.show {
+            display: block;
+            animation: bounce 0.5s;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 华容道游戏</h1>
+        <div class="info">
+            <span>步数: <strong id="moves">0</strong></span>
+        </div>
+        <div class="game-board" id="gameBoard"></div>
+        <div class="buttons">
+            <button class="btn-shuffle" onclick="shuffleBoard()">🔀 打乱</button>
+            <button class="btn-solve" onclick="solveBoard()">✨ 还原</button>
+        </div>
+        <div class="win-message" id="winMessage">🎉 恭喜你完成了！</div>
+    </div>
+
+    <script>
+        const SIZE = 4;
+        let board = [];
+        let emptyPos = { row: 3, col: 3 };
+        let moves = 0;
+
+        function initBoard() {
+            board = [];
+            let num = 1;
+            for (let i = 0; i < SIZE; i++) {
+                board[i] = [];
+                for (let j = 0; j < SIZE; j++) {
+                    if (i === SIZE - 1 && j === SIZE - 1) {
+                        board[i][j] = 0;
+                    } else {
+                        board[i][j] = num++;
+                    }
+                }
+            }
+            emptyPos = { row: SIZE - 1, col: SIZE - 1 };
+            moves = 0;
+            updateMoves();
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.innerHTML = '';
+            
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    
+                    if (board[i][j] === 0) {
+                        tile.className += ' empty';
+                    } else {
+                        tile.textContent = board[i][j];
+                        tile.onclick = () => moveTile(i, j);
+                    }
+                    
+                    gameBoard.appendChild(tile);
+                }
+            }
+        }
+
+        function moveTile(row, col) {
+            const rowDiff = Math.abs(row - emptyPos.row);
+            const colDiff = Math.abs(col - emptyPos.col);
+            
+            if ((rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1)) {
+                board[emptyPos.row][emptyPos.col] = board[row][col];
+                board[row][col] = 0;
+                emptyPos = { row, col };
+                
+                moves++;
+                updateMoves();
+                renderBoard();
+                
+                if (checkWin()) {
+                    setTimeout(() => {
+                        document.getElementById('winMessage').classList.add('show');
+                    }, 300);
+                }
+            }
+        }
+
+        function checkWin() {
+            let num = 1;
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE; j++) {
+                    if (i === SIZE - 1 && j === SIZE - 1) {
+                        return board[i][j] === 0;
+                    }
+                    if (board[i][j] !== num++) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function updateMoves() {
+            document.getElementById('moves').textContent = moves;
+        }
+
+        function shuffleBoard() {
+            document.getElementById('winMessage').classList.remove('show');
+            
+            for (let i = 0; i < 200; i++) {
+                const possibleMoves = [];
+                
+                if (emptyPos.row > 0) possibleMoves.push({ row: emptyPos.row - 1, col: emptyPos.col });
+                if (emptyPos.row < SIZE - 1) possibleMoves.push({ row: emptyPos.row + 1, col: emptyPos.col });
+                if (emptyPos.col > 0) possibleMoves.push({ row: emptyPos.row, col: emptyPos.col - 1 });
+                if (emptyPos.col < SIZE - 1) possibleMoves.push({ row: emptyPos.row, col: emptyPos.col + 1 });
+                
+                const randomMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                
+                board[emptyPos.row][emptyPos.col] = board[randomMove.row][randomMove.col];
+                board[randomMove.row][randomMove.col] = 0;
+                emptyPos = randomMove;
+            }
+            
+            moves = 0;
+            updateMoves();
+            renderBoard();
+        }
+
+        function solveBoard() {
+            document.getElementById('winMessage').classList.remove('show');
+            initBoard();
+        }
+
+        initBoard();
+    </script>
+</body>
+</html>
